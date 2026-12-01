@@ -222,12 +222,9 @@ const formatDueDate = (dateStr) => {
 const TASK_LINK_PAGES = [
   { value: '', label: 'No link' },
   { value: 'onboarding-form', label: 'Onboarding Form' },
-  { value: 'content', label: 'Content Review' },
   { value: 'settings', label: 'Settings' },
-  { value: 'social', label: 'Social Media' },
+  { value: 'social', label: 'Content Ideas' },
   { value: 'calendar', label: 'Calendar' },
-  { value: 'crm', label: 'CRM' },
-  { value: 'ai-generator', label: 'AI Generator' },
 ];
 
 const buildTaskLink = (page) => {
@@ -241,7 +238,7 @@ const buildTaskLink = (page) => {
 // live in the `taskTemplates` Firestore collection alongside these.
 const BUILT_IN_TASK_TEMPLATES = [
   { id: 'builtin_video', title: 'Upload a New Video 🎥', tag: 'Content', linkPage: 'settings', dueInDays: 3, instructions: '🎬 We need fresh footage from you! Record and upload a new video so our team can edit it into content for your channels.' },
-  { id: 'builtin_review', title: 'Review Your New Content Ideas', tag: 'Content', linkPage: 'content', dueInDays: 3, instructions: '✅ We just added new content ideas for you. Review them and approve your favorites (or request changes) so we can get them scheduled.' },
+  { id: 'builtin_review', title: 'Review Your Scheduled Content', tag: 'Content', linkPage: 'calendar', dueInDays: 3, instructions: '✅ New posts are on your calendar. Open each one and tap "Looks good" or "Request a change" before it goes out.' },
   { id: 'builtin_logins', title: 'Update Your Social Media Logins', tag: 'Account', linkPage: 'settings', dueInDays: 5, instructions: '🔑 One or more of your account logins needs updating. Head to Settings and make sure they\'re current so we can keep posting for you.' },
   { id: 'builtin_headshot', title: 'Upload a New Headshot 📸', tag: 'Branding', linkPage: 'settings', dueInDays: 7, instructions: '📸 Time to refresh your headshot! Upload a current photo in Settings so your content stays on-brand.' },
   { id: 'builtin_onboarding', title: 'Complete Your Onboarding Form', tag: 'Onboarding', linkPage: 'onboarding-form', dueInDays: 3, instructions: '👉 Tell us about your business, brand, and goals so we can create content that sounds like you. It takes about 10 minutes.' },
@@ -287,9 +284,9 @@ const buildDefaultClientTasks = (clientId) => {
     },
     {
       id: `${clientId}_review_content`,
-      title: 'Review Your First Content Ideas',
-      instructions: "✅ Once your onboarding form is in, we'll generate your first content ideas. Review them and approve your favorites.",
-      link: { type: 'page', page: 'content', label: 'Open Content Review' },
+      title: 'Review Your First Scheduled Posts',
+      instructions: "✅ Once your onboarding form is in, we'll create your first posts and put them on your calendar. Open each one and tap \"Looks good\" or \"Request a change\".",
+      link: { type: 'page', page: 'calendar', label: 'Open Calendar' },
       dueDate: daysFromNow(7),
       order: 5,
     },
@@ -1937,6 +1934,7 @@ const ClientPortal = () => {
     const [teamPass, setTeamPass] = useState('');
     const [teamName, setTeamName] = useState('');
     const [expanded, setExpanded] = useState(null);
+    const [ideaTypeFilter, setIdeaTypeFilter] = useState('all');
     const [expandedContentType, setExpandedContentType] = useState(null); // For content review sections
     const [editedAnswers, setEditedAnswers] = useState(currentUser.onboardingAnswers || {});
     const [currentCalendarMonth, setCurrentCalendarMonth] = useState(new Date());
@@ -2082,15 +2080,18 @@ const ClientPortal = () => {
       }
     };
 
+    // Retired pages: old links (tasks, bookmarks) land on the page that replaced them.
+    // Reviewing scheduled content now happens on the calendar.
+    useEffect(() => {
+      const moved = { content: 'calendar', crm: 'home', ai: 'home', 'ai-generator': 'home' };
+      if (moved[activePage]) setActivePage(moved[activePage]);
+    }, [activePage]);
+
     const sidebarNav = [
       { id: 'home', label: 'Home', icon: Home },
       { id: 'tasks', label: 'Tasks', icon: CheckSquare, badge: openTasks.length },
-      { id: 'content', label: 'Content Review', icon: FileText, badge: pendingContentCount },
-      { id: 'social', label: 'Social Media', icon: Share2 },
-      { id: 'calendar', label: 'Calendar', icon: Calendar },
-      { id: 'crm', label: 'CRM', icon: Users },
-      { id: 'ai', label: 'AI Optimization', icon: Sparkles },
-      { id: 'ai-generator', label: 'AI Generator', icon: Wand2 },
+      { id: 'social', label: 'Content Ideas', icon: FileText },
+      { id: 'calendar', label: 'Calendar', icon: Calendar, sub: 'Socials, emails, and blog posts' },
       { id: 'settings', label: 'Settings', icon: Settings },
     ];
 
@@ -2155,7 +2156,14 @@ const ClientPortal = () => {
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${sidebarCollapsed ? 'lg:justify-center' : ''} ${active ? 'bg-zinc-900 text-white shadow-sm' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'}`}
                 >
                   <Icon className="w-[18px] h-[18px] flex-shrink-0" />
-                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                  {!sidebarCollapsed && (
+                    item.sub ? (
+                      <span className="flex flex-col items-start min-w-0 text-left leading-tight">
+                        <span className="truncate">{item.label}</span>
+                        <span className={`text-[11px] font-normal truncate ${active ? 'text-zinc-300' : 'text-zinc-400'}`}>{item.sub}</span>
+                      </span>
+                    ) : <span className="truncate">{item.label}</span>
+                  )}
                   {!sidebarCollapsed && item.badge > 0 && (
                     <span className={`ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full ${active ? 'bg-white text-zinc-900' : 'bg-red-500 text-white'}`}>{item.badge}</span>
                   )}
@@ -2236,43 +2244,6 @@ const ClientPortal = () => {
               </div>
 
               <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-3">Is this for a content idea?</label>
-                  <div className="space-y-2">
-                    <label className="flex items-center gap-3 p-3 border rounded-lg cursor-pointer hover:bg-gray-50 transition">
-                      <input type="radio" name="videoAttach" value="standalone" checked={headerVideoAttachType === 'standalone'} onChange={() => setHeaderVideoAttachType('standalone')} className="w-4 h-4 text-purple-600" />
-                      <div>
-                        <p className="font-medium text-gray-800">Standalone Upload</p>
-                        <p className="text-xs text-gray-500">Not attached to any content idea</p>
-                      </div>
-                    </label>
-                    <label className="flex items-center gap-3 p-3 border rounded-lg cursor-pointer hover:bg-gray-50 transition">
-                      <input type="radio" name="videoAttach" value="content" checked={headerVideoAttachType === 'content'} onChange={() => setHeaderVideoAttachType('content')} className="w-4 h-4 text-purple-600" />
-                      <div>
-                        <p className="font-medium text-gray-800">Attach to Content Idea</p>
-                        <p className="text-xs text-gray-500">Link this upload to a specific content piece</p>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-
-                {headerVideoAttachType === 'content' && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Select Content Idea</label>
-                    <select value={headerVideoContentId} onChange={(e) => setHeaderVideoContentId(e.target.value)} className="w-full px-4 py-2 border rounded-lg">
-                      <option value="">-- Select content --</option>
-                      {clientContent.filter(c => c.status === 'approved').map(c => (
-                        <option key={c.id} value={c.id}>{c.title} ({c.type})</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Description (optional)</label>
-                  <textarea value={headerVideoDescription} onChange={(e) => setHeaderVideoDescription(e.target.value)} placeholder="Describe the photos or video..." rows={2} className="w-full px-4 py-2 border rounded-lg resize-none" />
-                </div>
-
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Photos or Video</label>
                   <div className="space-y-3">
@@ -2855,279 +2826,86 @@ const ClientPortal = () => {
             </>
           )}
 
-          {activePage === 'social' && (
-            <div>
-              <div className="mb-6">
-                <h2 className="text-xl font-semibold text-gray-800 mb-2">Social Media</h2>
-                <p className="text-gray-600">Manage your approved social content and video production</p>
-              </div>
+          {activePage === 'social' && (() => {
+            const TYPE_LABEL = { social: 'Social', email: 'Email', blog: 'Blog', 'landing-page': 'Landing page', 'content-idea': 'Idea' };
+            const TYPE_CLASS = { social: 'bg-blue-100 text-blue-800', email: 'bg-green-100 text-green-800', blog: 'bg-purple-100 text-purple-800' };
+            const ideas = clientContent
+              .filter(c => c.status !== 'rejected')
+              .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+            const types = Array.from(new Set(ideas.map(c => c.type || 'other')));
+            const shown = ideaTypeFilter === 'all' ? ideas : ideas.filter(c => (c.type || 'other') === ideaTypeFilter);
+            const scheduledOn = (id) => calendarEvents
+              .filter(e => e.contentId === id && e.clientId === effectiveClientId)
+              .map(e => e.date)
+              .sort();
+            return (
+              <div>
+                <div className="mb-6">
+                  <h2 className="text-xl font-semibold text-gray-800 mb-2">Content Ideas</h2>
+                  <p className="text-gray-600">Everything we're creating for you. To review posts before they go out, open them on your <button onClick={() => setActivePage('calendar')} className="text-blue-600 hover:underline font-medium">Calendar</button>.</p>
+                </div>
 
-              <div className="bg-white rounded-lg shadow p-6">
-                <h3 className="text-lg font-semibold text-gray-800 mb-4">Approved Social Content</h3>
-                {clientContent.filter(c => c.status === 'approved' && c.type === 'social').length === 0 ? (
-                  <div className="text-center py-8">
-                    <Share2 className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                    <p className="text-gray-600">No approved social content yet</p>
+                {types.length > 1 && (
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    {['all', ...types].map(t => (
+                      <button
+                        key={t}
+                        onClick={() => setIdeaTypeFilter(t)}
+                        className={`px-3 py-1.5 rounded-full text-sm font-medium border transition ${ideaTypeFilter === t ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50'}`}
+                      >
+                        {t === 'all' ? `All (${ideas.length})` : `${TYPE_LABEL[t] || t} (${ideas.filter(c => (c.type || 'other') === t).length})`}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {shown.length === 0 ? (
+                  <div className="bg-white rounded-lg shadow p-10 text-center">
+                    <FileText className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                    <p className="text-gray-600">No content ideas yet</p>
                   </div>
                 ) : (
-                  <div className="space-y-4">
-                    {clientContent
-                      .filter(c => c.status === 'approved' && c.type === 'social')
-                      .sort((a, b) => new Date(b.reviewedAt || b.createdAt) - new Date(a.reviewedAt || a.createdAt))
-                      .map(item => {
-                      const linkedVideo = userVideos.find(v => v.contentId === item.id);
-                      const isUploading = contentVideoUploads[item.id]?.uploading || false;
-                      const uploadProgress = contentVideoUploads[item.id]?.progress || 0;
-                      const selectedFiles = contentVideoFiles[item.id] || [];
-
+                  <div className="space-y-3">
+                    {shown.map(item => {
+                      const dates = scheduledOn(item.id);
+                      const open = expanded === item.id;
                       return (
-                        <div key={item.id} className="bg-gradient-to-br from-blue-50 to-white rounded-lg p-5 border-2 border-blue-200 shadow-sm">
-                          <div className="mb-4">
-                            <div className="flex justify-between items-start mb-2">
+                        <div key={item.id} className="bg-white rounded-lg shadow-sm border border-zinc-200 p-5">
+                          <button className="w-full text-left" onClick={() => setExpanded(open ? null : item.id)}>
+                            <div className="flex items-start justify-between gap-3">
                               <h4 className="font-semibold text-gray-800">{item.title}</h4>
-                              {item.reviewedAt && (
-                                <span className="text-xs text-gray-500">
-                                  Approved {new Date(item.reviewedAt).toLocaleDateString()}
-                                </span>
+                              <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium flex-shrink-0 ${TYPE_CLASS[item.type] || 'bg-gray-100 text-gray-700'}`}>{TYPE_LABEL[item.type] || item.type || 'Other'}</span>
+                            </div>
+                            {item.description && <p className="text-sm text-gray-500 mt-1">{item.description}</p>}
+                            {dates.length > 0 && (
+                              <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
+                                <Calendar className="w-3.5 h-3.5" />
+                                Scheduled {dates.map(d => new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })).join(', ')}
+                              </p>
+                            )}
+                          </button>
+                          {open && (
+                            <div className="mt-3 pt-3 border-t border-zinc-100">
+                              {item.content && (
+                                <div className="text-gray-700 text-sm mb-3">
+                                  <RichTextDisplay content={item.content} />
+                                </div>
+                              )}
+                              {item.fileLink && (
+                                <a href={item.fileLink} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline text-sm inline-flex items-center gap-2">
+                                  <FileText className="w-4 h-4" />View Attachment
+                                </a>
                               )}
                             </div>
-                            <div className="text-gray-600 text-sm mb-3">
-                              <RichTextDisplay content={item.content} />
-                            </div>
-                            {item.fileLink && (
-                              <a href={item.fileLink} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline text-sm flex items-center gap-2">
-                                <FileText className="w-4 h-4" />View Attachment
-                              </a>
-                            )}
-                          </div>
-
-                          {/* Video Upload Section */}
-                          <div className="mt-4 pt-4 border-t border-gray-200">
-                            <div className="flex items-center gap-2 mb-3">
-                              <Video className="w-5 h-5 text-purple-600" />
-                              <h5 className="font-medium text-gray-800">Upload Photos or Video for This Content</h5>
-                            </div>
-
-                            {linkedVideo ? (
-                              <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-                                <div className="flex items-start justify-between">
-                                  <div className="flex-1">
-                                    <p className="text-sm font-medium text-green-800 mb-1">
-                                      {describeMedia(getSubmissionMedia(linkedVideo)) || 'Media'} Submitted
-                                    </p>
-                                    <p className="text-xs text-green-600 mb-2">{linkedVideo.description}</p>
-                                    <MediaGallery media={getSubmissionMedia(linkedVideo)} className="mb-2" />
-                                    <div className="flex items-center gap-2">
-                                      <span className={`px-2 py-1 rounded text-xs font-medium ${
-                                        linkedVideo.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                                        linkedVideo.status === 'in-progress' ? 'bg-blue-100 text-blue-800' :
-                                        'bg-green-100 text-green-800'
-                                      }`}>
-                                        {linkedVideo.status === 'pending' ? 'Pending Review' :
-                                         linkedVideo.status === 'in-progress' ? 'Being Edited' :
-                                         'Completed'}
-                                      </span>
-                                      {linkedVideo.completedLink && (
-                                        <a href={linkedVideo.completedLink} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline text-xs flex items-center gap-1">
-                                          <Download className="w-3 h-3" />View Final Video
-                                        </a>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="space-y-3">
-                                {/* File Upload */}
-                                <div>
-                                  <label className="block text-xs font-medium text-gray-700 mb-1">Upload Photos or Video</label>
-                                  <input
-                                    type="file"
-                                    accept={MEDIA_ACCEPT}
-                                    multiple
-                                    onChange={(e) => {
-                                      const picked = Array.from(e.target.files || []);
-                                      setContentVideoFiles(prev => ({
-                                        ...prev,
-                                        [item.id]: mergeFileSelection(prev[item.id] || [], picked)
-                                      }));
-                                      e.target.value = '';
-                                    }}
-                                    className="w-full text-sm"
-                                    disabled={isUploading}
-                                  />
-                                  {selectedFiles.length > 0 && (
-                                    <div className="border rounded-lg divide-y mt-2 bg-white">
-                                      <div className="flex items-center justify-between px-3 py-1.5 bg-gray-50">
-                                        <p className="text-xs font-medium text-gray-700">{describeSelection(selectedFiles)}</p>
-                                        <button
-                                          type="button"
-                                          onClick={() => setContentVideoFiles(prev => ({ ...prev, [item.id]: [] }))}
-                                          disabled={isUploading}
-                                          className="text-xs text-gray-500 hover:text-red-600 disabled:opacity-50"
-                                        >
-                                          Clear all
-                                        </button>
-                                      </div>
-                                      <div className="max-h-32 overflow-y-auto">
-                                        {selectedFiles.map((file, idx) => (
-                                          <div key={`${file.name}-${file.size}-${idx}`} className="flex items-center gap-2 px-3 py-1.5">
-                                            <span className="text-xs text-gray-700 truncate flex-1">{file.name}</span>
-                                            <span className="text-xs text-gray-400 flex-shrink-0">{formatFileSize(file.size)}</span>
-                                            <button
-                                              type="button"
-                                              onClick={() => setContentVideoFiles(prev => ({
-                                                ...prev,
-                                                [item.id]: (prev[item.id] || []).filter((_, i) => i !== idx)
-                                              }))}
-                                              disabled={isUploading}
-                                              className="text-gray-400 hover:text-red-600 disabled:opacity-50"
-                                              title="Remove"
-                                            >
-                                              <X className="w-3.5 h-3.5" />
-                                            </button>
-                                          </div>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-
-                                {/* OR divider */}
-                                <div className="flex items-center gap-2">
-                                  <div className="flex-1 border-t border-gray-300"></div>
-                                  <span className="text-gray-500 text-xs">OR</span>
-                                  <div className="flex-1 border-t border-gray-300"></div>
-                                </div>
-
-                                {/* Link Input */}
-                                <div>
-                                  <label className="block text-xs font-medium text-gray-700 mb-1">Link</label>
-                                  <input
-                                    type="text"
-                                    value={contentVideoLinks[item.id] || ''}
-                                    onChange={(e) => setContentVideoLinks(prev => ({ ...prev, [item.id]: e.target.value }))}
-                                    placeholder="Google Drive or Dropbox link"
-                                    className="w-full px-3 py-2 border rounded text-sm outline-none focus:ring-2 focus:ring-blue-500"
-                                    disabled={isUploading}
-                                  />
-                                </div>
-
-                                {/* Progress Bar */}
-                                {isUploading && (
-                                  <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
-                                    <div
-                                      className="bg-blue-600 h-3 transition-all duration-300 flex items-center justify-center text-xs text-white font-semibold"
-                                      style={{ width: `${uploadProgress}%` }}
-                                    >
-                                      {uploadProgress > 5 && `${Math.round(uploadProgress)}%`}
-                                    </div>
-                                  </div>
-                                )}
-
-                                {/* Submit Button */}
-                                <button
-                                  onClick={async () => {
-                                    const files = contentVideoFiles[item.id] || [];
-                                    const link = contentVideoLinks[item.id];
-
-                                    if (files.length === 0 && !link?.trim()) {
-                                      alert(`${currentUser.firstName}, please add photos or a video file, or provide a link`);
-                                      return;
-                                    }
-
-                                    setContentVideoUploads(prev => ({ ...prev, [item.id]: { uploading: true, progress: 0 } }));
-
-                                    try {
-                                      let media: any[] = [];
-
-                                      // Upload files if any were selected
-                                      if (files.length > 0) {
-                                        if (!storage) {
-                                          alert(`❌ ${currentUser.firstName}, Firebase Storage is not configured. Please use a link instead.`);
-                                          setContentVideoUploads(prev => ({ ...prev, [item.id]: { uploading: false, progress: 0 } }));
-                                          return;
-                                        }
-
-                                        media = await uploadFilesToStorage(
-                                          files,
-                                          'videos',
-                                          (progress) => setContentVideoUploads(prev => ({
-                                            ...prev,
-                                            [item.id]: { uploading: true, progress }
-                                          }))
-                                        );
-                                      }
-
-                                      if (media.length === 0 && link?.trim()) {
-                                        media = [makeLinkMedia(link.trim())];
-                                      }
-
-                                      if (media.length > 0) {
-                                        const mediaType = summarizeMediaType(media);
-                                        const mediaSummary = describeMedia(media);
-                                        const newVideo = {
-                                          id: Date.now().toString(),
-                                          clientId: effectiveClientId,
-                                          contentId: item.id, // Link to the content item
-                                          contentTitle: item.title, // Store content title for reference
-                                          videoLink: media[0].url,
-                                          media,
-                                          fileCount: media.length,
-                                          mediaType,
-                                          description: `${mediaType === 'photo' ? 'Photos' : 'Video'} for: ${item.title}`,
-                                          status: 'pending',
-                                          submittedById: currentUser.id,
-                                          submittedByName: `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim(),
-                                          submittedAt: new Date().toISOString(),
-                                          fileName: files[0]?.name || null
-                                        };
-
-                                        if (!db) {
-                                          alert(`⚠️ ${currentUser.firstName}, cloud storage not configured. Upload not saved.`);
-                                          setContentVideoUploads(prev => ({ ...prev, [item.id]: { uploading: false, progress: 0 } }));
-                                          return;
-                                        }
-
-                                        await setDoc(doc(db, 'videos', newVideo.id), newVideo);
-
-                                        // Send SMS notification
-                                        const smsMessage = `📸 New media submitted by ${currentUser.firstName} ${currentUser.lastName} (${currentUser.companyName}) — ${mediaSummary} for "${item.title}". Check the admin portal!`;
-                                        await sendSMS('+17867882699', smsMessage);
-                                        await sendSMS('+12678976117', smsMessage);
-
-                                        // Clear form
-                                        setContentVideoFiles(prev => ({ ...prev, [item.id]: [] }));
-                                        setContentVideoLinks(prev => ({ ...prev, [item.id]: '' }));
-                                        await loadUserVideos();
-                                        alert(`✅ ${currentUser.firstName}, your ${mediaSummary} ${media.length === 1 ? 'was' : 'were'} submitted successfully!`);
-                                      }
-                                    } catch (error) {
-                                      console.error('❌ Error submitting media:', error);
-                                      alert(`❌ ${currentUser.firstName}, there was an error submitting your files. Please try again.`);
-                                    } finally {
-                                      setContentVideoUploads(prev => ({ ...prev, [item.id]: { uploading: false, progress: 0 } }));
-                                    }
-                                  }}
-                                  disabled={(selectedFiles.length === 0 && !contentVideoLinks[item.id]?.trim()) || isUploading}
-                                  className="w-full bg-purple-600 text-white py-2 px-4 rounded-lg hover:bg-purple-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-sm font-medium flex items-center justify-center gap-2"
-                                >
-                                  <Upload className="w-4 h-4" />
-                                  {isUploading
-                                    ? `Uploading${selectedFiles.length > 1 ? ` ${selectedFiles.length} files` : ''}...`
-                                    : selectedFiles.length > 1 ? `Submit ${selectedFiles.length} Files for Editing` : 'Submit for Editing'}
-                                </button>
-                              </div>
-                            )}
-                          </div>
+                          )}
                         </div>
                       );
                     })}
                   </div>
                 )}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {activePage === 'crm' && (
             <div className="bg-white rounded-lg shadow p-8">

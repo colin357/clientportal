@@ -3605,6 +3605,13 @@ const ClientPortal = () => {
                     </p>
                   </div>
 
+                  {/* Client review: Looks good / Request a change, with the comment thread */}
+                  <PostReview
+                    event={calendarEvents.find(e => e.id === selectedEvent.id) || selectedEvent}
+                    viewerName={`${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() || currentUser.companyName || 'Client'}
+                    viewerRole="client"
+                  />
+
                   {/* Media preview: the event's own media, or the linked content item's file link */}
                   {(() => {
                     const linkedItem = selectedEvent.contentId ? clientContent.find(c => c.id === selectedEvent.contentId) : null;
@@ -3641,13 +3648,6 @@ const ClientPortal = () => {
                       </div>
                     );
                   })()}
-
-                  {/* Client review: Looks good / Request a change, with the comment thread */}
-                  <PostReview
-                    event={calendarEvents.find(e => e.id === selectedEvent.id) || selectedEvent}
-                    viewerName={`${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() || currentUser.companyName || 'Client'}
-                    viewerRole="client"
-                  />
                 </div>
 
                 <div className="mt-8 flex justify-end">

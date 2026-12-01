@@ -80,7 +80,7 @@ export default function PostReview({ event, viewerName, viewerRole }: Props) {
   };
 
   return (
-    <div className="border-t pt-4">
+    <div className="border-y py-4">
       <div className="flex items-center justify-between mb-3">
         <p className="text-sm text-gray-500 font-medium flex items-center gap-1.5">
           <MessageSquare className="w-4 h-4" /> {isClient ? 'Your review' : 'Client review'}

@@ -5,6 +5,7 @@ import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { RichTextDisplay } from '@/components/ui/rich-text-display';
 import AiAssistant from '@/components/AiAssistant';
 import EventMediaPreview from '@/components/EventMediaPreview';
+import PostReview, { reviewBadge } from '@/components/PostReview';
 import { guessMediaType } from '@/lib/driveLinks';
 import { formatPhoneE164, formatPhoneDisplay, getClientPhoneNumbers, getClientSmsRecipients } from '@/lib/smsRecipients';
 
@@ -3520,13 +3521,14 @@ const ClientPortal = () => {
                                   event.type === 'blog' ? 'bg-purple-100 text-purple-800' :
                                   'bg-gray-100 text-gray-800'
                                 }`}
-                                title={`${event.title} - ${event.description}`}
+                                title={`${reviewBadge(event.reviewStatus) ? reviewBadge(event.reviewStatus).label + ': ' : ''}${event.title} - ${event.description}`}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setSelectedEvent(event);
                                   setShowEventModal(true);
                                 }}
                               >
+                                {reviewBadge(event.reviewStatus) && <span className={`mr-1 px-1 rounded ${reviewBadge(event.reviewStatus).className}`}>{reviewBadge(event.reviewStatus).icon}</span>}
                                 {event.title}
                               </div>
                             ))}
@@ -3572,7 +3574,7 @@ const ClientPortal = () => {
           {/* Event Details Modal */}
           {showEventModal && selectedEvent && (
             <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" onClick={() => setShowEventModal(false)}>
-              <div className="bg-white rounded-lg shadow-2xl max-w-2xl w-full p-8" onClick={(e) => e.stopPropagation()}>
+              <div className="bg-white rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-8" onClick={(e) => e.stopPropagation()}>
                 <div className="flex justify-between items-start mb-6">
                   <div className="flex items-center gap-3">
                     <h3 className="text-2xl font-bold text-gray-800">{selectedEvent.title}</h3>
@@ -3639,6 +3641,13 @@ const ClientPortal = () => {
                       </div>
                     );
                   })()}
+
+                  {/* Client review: Looks good / Request a change, with the comment thread */}
+                  <PostReview
+                    event={calendarEvents.find(e => e.id === selectedEvent.id) || selectedEvent}
+                    viewerName={`${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() || currentUser.companyName || 'Client'}
+                    viewerRole="client"
+                  />
                 </div>
 
                 <div className="mt-8 flex justify-end">
@@ -6222,6 +6231,7 @@ const ClientPortal = () => {
                                       setEditMediaType(event.mediaType || '');
                                     }}
                                   >
+                                    {reviewBadge(event.reviewStatus) && <span className={`mr-1 px-1 rounded ${reviewBadge(event.reviewStatus).className}`} title={reviewBadge(event.reviewStatus).label}>{reviewBadge(event.reviewStatus).icon}</span>}
                                     {event.mediaUrl && <span className="mr-1">🖼</span>}
                                     {event.title}
                                   </button>
@@ -7929,7 +7939,7 @@ const ClientPortal = () => {
         {/* Edit scheduled event media modal */}
         {editingEvent && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-lg shadow-xl max-w-lg w-full p-6">
+            <div className="bg-white rounded-lg shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6">
               <div className="flex justify-between items-start mb-4">
                 <div>
                   <h2 className="text-xl font-bold text-gray-800">{editingEvent.title}</h2>
@@ -7999,6 +8009,14 @@ const ClientPortal = () => {
                     <button onClick={() => { setEditMediaUrl(''); setEditMediaType(''); }} className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold">×</button>
                   </div>
                 )}
+              </div>
+
+              <div className="mt-5">
+                <PostReview
+                  event={calendarEvents.find(ev => ev.id === editingEvent.id) || editingEvent}
+                  viewerName={currentUser.name || currentUser.email || 'Own It Social'}
+                  viewerRole="team"
+                />
               </div>
 
               <div className="flex gap-3 mt-6">

@@ -4766,6 +4766,10 @@ const ClientPortal = () => {
           else failed++;
         }
 
+        // Record today's send so the automatic 5 PM run doesn't text everyone again.
+        if (db && sent > 0) {
+          await setDoc(doc(db, 'dailyTextRuns', today), { date: today, source: 'manual', finishedAt: new Date().toISOString(), status: 'sent', clientsTexted: sent, clientsFailed: failed });
+        }
         alert(`Daily texts sent to ${sent} client${sent !== 1 ? 's' : ''}!${failed > 0 ? ` (${failed} failed)` : ''}`);
       } catch (error) {
         console.error('Error sending daily texts:', error);

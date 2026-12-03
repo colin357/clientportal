@@ -210,7 +210,7 @@ async function getGraphToken(): Promise<string> {
   return cachedToken.value;
 }
 
-async function sendOutlookEmail(to: string, subject: string, html: string): Promise<void> {
+export async function sendOutlookEmail(to: string, subject: string, html: string): Promise<void> {
   if (!isOutlookConfigured()) throw new Error('Outlook is not configured (MS_* env vars missing)');
   const token = await getGraphToken();
   const sender = encodeURIComponent(process.env.MS_SENDER_EMAIL!);

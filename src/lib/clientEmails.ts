@@ -42,7 +42,7 @@ export type ClientEmailKey = 'welcome' | 'onboarding_done' | 'social_logins' | '
 
 const BOOK_CALL_URL =
   'https://outlook.office.com/bookwithme/user/6b42ea0907f149009514aafd7bbbab53@ownitsocial.com?anonymous&ismsaljsauthenabled&ep=bwmEmailSignature';
-const GOOGLE_REVIEW_URL = '';
+const GOOGLE_REVIEW_URL = 'https://g.page/r/CYJZ1HZhWydzEBM/review';
 
 const bombbomb = (id: string, r: number, title: string) => ({
   title,

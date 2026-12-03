@@ -15,10 +15,15 @@
 //   tag          (optional, e.g. "Content", "Onboarding"; default "General")
 //   status       (optional: todo | in_progress | under_review | done;
 //                 default "todo")
-//   dueDate      (optional, "YYYY-MM-DD")
-//   dueInDays    (optional alternative to dueDate: days from today)
+//   dueDate      ("YYYY-MM-DD"; if neither this nor dueInDays is given,
+//                 the task is due 3 days from today, New York time)
+//   dueInDays    (alternative to dueDate: days from today)
+//   notify       (optional, default true: text the client that new tasks
+//                 were added, one text per client listing them all.
+//                 Day-before and due-day reminders come from
+//                 /api/cron/task-reminders.)
 //   linkPage     (optional deep link into the portal: onboarding-form |
-//                 content | settings | social | calendar | crm | ai-generator)
+//                 settings | social (Content Ideas) | calendar)
 //   notes        (optional, free text)
 //   order        (optional number; defaults after the client's existing tasks)
 // ============================================================================
@@ -32,6 +37,7 @@ import {
   getDocs,
   setDoc,
 } from 'firebase/firestore';
+import { nyClock, shortDate, textClient } from '@/lib/serverSms';
 import {
   asString,
   checkApiKey,
@@ -47,12 +53,9 @@ import {
 const TASK_STATUSES = ['todo', 'in_progress', 'under_review', 'done'];
 
 const TASK_LINK_LABELS: Record<string, string> = {
-  content: 'Content Review',
   settings: 'Settings',
-  social: 'Social Media',
+  social: 'Content Ideas',
   calendar: 'Calendar',
-  crm: 'CRM',
-  'ai-generator': 'AI Generator',
 };
 
 // Mirrors buildTaskLink in the portal UI.
@@ -64,11 +67,8 @@ function buildTaskLink(page: string) {
   return { type: 'page', page, label: `Open ${label}` };
 }
 
-const daysFromNow = (days: number): string => {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().split('T')[0];
-};
+const DEFAULT_DUE_IN_DAYS = 3;
+const daysFromNow = (days: number): string => nyClock().plus(days);
 
 export async function GET(request: NextRequest) {
   const unauthorized = checkApiKey(request);
@@ -139,6 +139,7 @@ export async function POST(request: NextRequest) {
 
   const createdAt = new Date().toISOString();
   const results: any[] = [];
+  const newByClient = new Map<string, { client: any; tasks: any[] }>();
 
   await Promise.all(
     rawTasks.map(async (raw, index) => {
@@ -192,8 +193,8 @@ export async function POST(request: NextRequest) {
         });
         return;
       }
-      if (!dueDate && typeof raw.dueInDays === 'number') {
-        dueDate = daysFromNow(raw.dueInDays);
+      if (!dueDate) {
+        dueDate = daysFromNow(typeof raw.dueInDays === 'number' ? raw.dueInDays : DEFAULT_DUE_IN_DAYS);
       }
 
       const nextOrder = 100 + (taskCountByClient.get(client.id) || 0);
@@ -207,7 +208,7 @@ export async function POST(request: NextRequest) {
         tag: asString(raw.tag) || 'General',
         status,
         link: buildTaskLink(asString(raw.linkPage)),
-        dueDate: dueDate || null,
+        dueDate,
         notes: asString(raw.notes),
         order: typeof raw.order === 'number' ? raw.order : nextOrder,
         createdAt,
@@ -215,9 +216,14 @@ export async function POST(request: NextRequest) {
 
       try {
         await setDoc(doc(db, 'clientTasks', task.id), task);
+        if (raw.notify !== false && (status === 'todo' || status === 'in_progress')) {
+          if (!newByClient.has(client.id)) newByClient.set(client.id, { client, tasks: [] });
+          newByClient.get(client.id)!.tasks.push(task);
+        }
         results.push({
           index,
           status: 'created',
+          dueDate,
           taskId: task.id,
           clientId: client.id,
           clientName: client.companyName,
@@ -239,11 +245,29 @@ export async function POST(request: NextRequest) {
   results.sort((a, b) => a.index - b.index);
   const created = results.filter((r) => r.status === 'created').length;
 
+  // One "new tasks" text per client, listing everything just added.
+  const texted: string[] = [];
+  for (const { client, tasks } of Array.from(newByClient.values())) {
+    const sorted = [...tasks].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    const due = sorted.every((t) => t.dueDate === sorted[0].dueDate) ? ` (due ${shortDate(sorted[0].dueDate)})` : '';
+    const list = sorted.map((t) => `- ${t.title}${due ? '' : ` (due ${shortDate(t.dueDate)})`}`).join('\n');
+    const head = sorted.length === 1
+      ? `📌 Hi ${client.firstName}! We just added a new task to your portal${due}:`
+      : `📌 Hi ${client.firstName}! We just added ${sorted.length} new tasks to your portal${due}:`;
+    const sent = await textClient(client, `${head}\n\n${list}\n\nOpen your Tasks page here: https://portal.ownitsocial.com`);
+    if (sent > 0) {
+      texted.push(client.companyName);
+      const at = new Date().toISOString();
+      await Promise.all(sorted.map((t) => setDoc(doc(db, 'clientTasks', t.id), { notifiedAt: at }, { merge: true })));
+    }
+  }
+
   return NextResponse.json({
     success: true,
     received: rawTasks.length,
     created,
     skipped: results.length - created,
+    clientsTexted: texted.length,
     results,
   });
 }

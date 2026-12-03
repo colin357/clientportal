@@ -1331,7 +1331,9 @@ const ClientPortal = () => {
       instructions: (taskData.instructions || '').trim(),
       tag: (taskData.tag || '').trim(),
       link: buildTaskLink(taskData.linkPage),
-      dueDate: taskData.dueDate || '',
+      // Every task gets a due date (default 3 days out) so the
+      // day-before / due-day reminder texts can go out.
+      dueDate: taskData.dueDate || (() => { const d = new Date(); d.setDate(d.getDate() + 3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })(),
       status: 'todo',
       notes: '',
       order: 100 + clientTasks.filter(t => t.clientId === client.id).length,
@@ -1345,8 +1347,9 @@ const ClientPortal = () => {
     if (notifyBySms) {
       await sendSMSToClient(
         client,
-        `📌 Hi ${client.firstName}, we just added a new task to your portal: "${task.title}"${task.dueDate ? ` (due ${formatDueDate(task.dueDate)})` : ''}. Log in to check it out!`
+        `📌 Hi ${client.firstName}, we just added a new task to your portal: "${task.title}"${task.dueDate ? ` (due ${formatDueDate(task.dueDate)})` : ''}. Open your Tasks page at the link below!`
       );
+      if (db) await setDoc(doc(db, 'clientTasks', task.id), { notifiedAt: new Date().toISOString() }, { merge: true });
     }
     return task;
   };

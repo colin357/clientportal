@@ -35,59 +35,92 @@ export type ClientEmailKey = 'welcome' | 'onboarding_done' | 'social_logins' | '
 
 // ---------------------------------------------------------------------------
 // Email copy. Edit freely: {name} is the client's first name.
+// Each email: intro paragraphs, then the video (thumbnail links to the
+// BombBomb video page), then the rest, the portal button, and a link to book
+// a call. Leave GOOGLE_REVIEW_URL empty to hide the review button.
 // ---------------------------------------------------------------------------
 
-type Template = { subject: string; paragraphs: string[]; button?: string };
+const BOOK_CALL_URL =
+  'https://outlook.office.com/bookwithme/user/6b42ea0907f149009514aafd7bbbab53@ownitsocial.com?anonymous&ismsaljsauthenabled&ep=bwmEmailSignature';
+const GOOGLE_REVIEW_URL = '';
+
+const bombbomb = (id: string, r: number, title: string) => ({
+  title,
+  url: `https://bbemaildelivery.com/bbext/?p=video_land&id=${id}`,
+  thumbnail: `https://content.bombbomb.com/video_thumbs/${id}.gif?r=${r}`,
+});
+
+type Template = {
+  subject: string;
+  intro: string[];
+  video: { title: string; url: string; thumbnail: string };
+  outro: string[];
+  button: string;
+  reviewButton?: boolean;
+};
 
 const TEMPLATES: Record<ClientEmailKey, Template> = {
   welcome: {
-    subject: 'Welcome to Own It Social!',
-    paragraphs: [
+    subject: 'Welcome to Own It Social! Here’s how to get started',
+    intro: [
       'Hi {name},',
-      "Welcome to the Own It Social client portal! We're excited to start creating content for you.",
-      "Your first step is your onboarding form. It takes about 10 minutes and tells us about your business, your brand and your goals, so the content we create sounds like you.",
-      "While you're in the portal, add your social media logins under Settings so we can post for you.",
+      "Welcome to Own It Social! We're excited to start creating content for you. I recorded a quick video that walks you through onboarding and your next steps:",
+    ],
+    video: bombbomb('d5a843d7-6570-4783-b497-00b25038d184', 83745, 'Get Started with Own It Social: Onboarding and Next Steps'),
+    outro: [
+      'Your first step is the onboarding form in your portal. It takes about 10 minutes and tells us about your business, your brand and your goals, so your content sounds like you.',
     ],
     button: 'Open your portal',
   },
   onboarding_done: {
-    subject: 'We got your onboarding form',
-    paragraphs: [
+    subject: 'We got your onboarding form! Here’s what happens next',
+    intro: [
       'Hi {name},',
-      "Thanks for completing your onboarding form! Our team is reviewing your answers now.",
-      "Next, we'll create your first posts and put them on your content calendar. When they're ready, open each one and tap \"Looks good\" or \"Request a change\".",
-      "If you haven't yet, add your social media logins under Settings so we can publish for you.",
+      'Thanks for completing your onboarding form! Here’s a short video on what happens now that it’s in:',
+    ],
+    video: bombbomb('96444e59-8ec3-420b-999d-f093134ad859', 40930, 'What Happens After You Submit Your Onboarding Form'),
+    outro: [
+      'If you haven’t yet, add your social media logins under Settings in your portal so we can publish for you.',
     ],
     button: 'Go to your portal',
   },
   social_logins: {
-    subject: 'Your social media logins are saved',
-    paragraphs: [
+    subject: 'Your social media logins are saved: one more step on two-factor',
+    intro: [
       'Hi {name},',
-      'Thanks for adding your social media logins. We now have what we need to publish your content.',
-      "If you ever change a password or turn on two-factor authentication, please update it in the portal or let us know so posting isn't interrupted.",
+      'Thanks for adding your social media logins! This video covers setting up our access and how to handle two-factor authentication so posting runs smoothly:',
+    ],
+    video: bombbomb('ee3696f7-b6c2-4993-8532-6b8efe08f56f', 21232, 'Set Up Social Media Access and Two-Factor Authentication'),
+    outro: [
+      'If you ever change a password, please update it in your portal so posting isn’t interrupted.',
     ],
     button: 'View your portal',
   },
   day_6: {
-    subject: "How's your first week going?",
-    paragraphs: [
+    subject: 'Your first billing day and weekly marketing check-ins',
+    intro: [
       'Hi {name},',
-      "You've been with us for almost a week. We wanted to check in!",
-      "Take a look at your content calendar to review your upcoming posts, and browse Content Ideas for things you'd like us to create.",
-      'Questions or ideas? Just reply to this email. We read every one.',
+      'You’re almost a week in! I recorded a quick video about your first billing day and our weekly marketing check-ins:',
+    ],
+    video: bombbomb('0bf6eebc-6318-4bd6-8aa1-959c67f0f8d5', 24491, 'Your First Billing Day and Weekly Marketing Check-Ins'),
+    outro: [
+      'Questions about anything in the video? Reply to this email or book a time to talk below.',
     ],
     button: 'See your calendar',
   },
   day_30: {
-    subject: 'One month with Own It Social',
-    paragraphs: [
+    subject: 'One month in: thank you!',
+    intro: [
       'Hi {name},',
-      "It's been a month since you joined Own It Social. Thank you for trusting us with your social media!",
-      "We'd love to hear how things are going. Reply to this email with anything you'd like more of, less of, or done differently.",
-      'Know another business owner who could use help with social media? You can refer them right from your portal.',
+      'It’s been a month since you joined Own It Social. Thank you for trusting us with your social media! I made this video for you:',
+    ],
+    video: bombbomb('95f3aad4-bdac-4282-b336-6dcf9f135e0d', 28281, 'One Month In: Thank You, Share Your Feedback & Leave a Google Review'),
+    outro: [
+      'We’d love your feedback. Just reply to this email with anything you’d like more of, less of, or done differently.',
+      'And if you’re happy with us so far, a Google review means the world to a small business like ours.',
     ],
     button: 'Open your portal',
+    reviewButton: true,
   },
 };
 
@@ -128,18 +161,23 @@ export function dueEmailKeys(u: any, now = Date.now()): ClientEmailKey[] {
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+const buttonHtml = (href: string, label: string, dark = true) =>
+  `<a href="${escapeHtml(href)}" style="background:${dark ? '#18181b' : '#ffffff'};color:${dark ? '#ffffff' : '#18181b'};border:1px solid #18181b;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:600;display:inline-block;margin:0 8px 8px 0">${escapeHtml(label)}</a>`;
+
 export function renderEmail(key: ClientEmailKey, u: any): { subject: string; html: string } {
   const t = TEMPLATES[key];
   const name = escapeHtml(String(u.firstName || '').trim() || 'there');
-  const paras = t.paragraphs
-    .map((p) => `<p style="margin:0 0 16px">${escapeHtml(p).replace(/\{name\}/g, name)}</p>`)
-    .join('');
-  const button = t.button
-    ? `<p style="margin:24px 0"><a href="${PORTAL_URL}" style="background:#18181b;color:#ffffff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:600;display:inline-block">${escapeHtml(t.button)}</a></p>`
-    : '';
+  const paras = (list: string[]) =>
+    list.map((p) => `<p style="margin:0 0 16px">${escapeHtml(p).replace(/\{name\}/g, name)}</p>`).join('');
+  const video = `<p style="margin:8px 0 6px"><a href="${escapeHtml(t.video.url)}" target="_blank"><img src="${escapeHtml(t.video.thumbnail)}" alt="Play video: ${escapeHtml(t.video.title)}" width="480" style="width:100%;max-width:480px;height:auto;border:0;border-radius:10px;display:block"></a></p>
+<p style="margin:0 0 20px;font-size:13px"><a href="${escapeHtml(t.video.url)}" target="_blank" style="color:#52525b">&#9654; Watch: ${escapeHtml(t.video.title)}</a></p>`;
+  const buttons = `<p style="margin:24px 0 8px">${buttonHtml(PORTAL_URL, t.button)}${
+    t.reviewButton && GOOGLE_REVIEW_URL ? buttonHtml(GOOGLE_REVIEW_URL, 'Leave a Google review', false) : ''
+  }</p>`;
+  const bookCall = `<p style="margin:16px 0 0">Want to talk it through? <a href="${escapeHtml(BOOK_CALL_URL)}" target="_blank" style="color:#18181b;font-weight:600">Book a call with me</a>.</p>`;
   const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;padding:24px 12px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#18181b;font-size:15px;line-height:1.55">
 <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:14px;padding:28px">
-${paras}${button}
+${paras(t.intro)}${video}${paras(t.outro)}${buttons}${bookCall}
 <p style="margin:24px 0 0">The Team at Own It Social<br><a href="${PORTAL_URL}" style="color:#52525b">portal.ownitsocial.com</a></p>
 </div></body></html>`;
   return { subject: t.subject.replace(/\{name\}/g, String(u.firstName || '').trim()), html };

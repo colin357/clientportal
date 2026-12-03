@@ -4740,10 +4740,14 @@ const ClientPortal = () => {
         return;
       }
 
-      const todaysScheduledContent = calendarEvents.filter(e => e.date === today);
+      // The text is a heads-up about TOMORROW's posts, same as the automatic 5 PM run.
+      const tomorrowDate = new Date();
+      tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+      const tomorrow = formatDateLocal(tomorrowDate);
+      const todaysScheduledContent = calendarEvents.filter(e => e.date === tomorrow);
 
       if (todaysScheduledContent.length === 0) {
-        alert('No content scheduled for today.');
+        alert('No content scheduled for tomorrow.');
         return;
       }
 
@@ -4759,7 +4763,7 @@ const ClientPortal = () => {
           if (userEvents.length === 0) continue;
 
           const eventList = userEvents.map(e => `- ${e.title} (${e.type})`).join('\n');
-          const message = `Hi ${user.firstName}! You have ${userEvents.length} content piece${userEvents.length > 1 ? 's' : ''} scheduled for today:\n\n${eventList}\n\nCheck your portal for details!`;
+          const message = `Hi ${user.firstName}! You have ${userEvents.length} content piece${userEvents.length > 1 ? 's' : ''} going out tomorrow:\n\n${eventList}\n\nCheck your portal to review them!`;
 
           const result = await sendSMSToClient(user, message);
           if (result.sent > 0) sent++;
@@ -4768,7 +4772,7 @@ const ClientPortal = () => {
 
         // Record today's send so the automatic 5 PM run doesn't text everyone again.
         if (db && sent > 0) {
-          await setDoc(doc(db, 'dailyTextRuns', today), { date: today, source: 'manual', finishedAt: new Date().toISOString(), status: 'sent', clientsTexted: sent, clientsFailed: failed });
+          await setDoc(doc(db, 'dailyTextRuns', today), { date: today, postsFor: tomorrow, source: 'manual', finishedAt: new Date().toISOString(), status: 'sent', clientsTexted: sent, clientsFailed: failed });
         }
         alert(`Daily texts sent to ${sent} client${sent !== 1 ? 's' : ''}!${failed > 0 ? ` (${failed} failed)` : ''}`);
       } catch (error) {

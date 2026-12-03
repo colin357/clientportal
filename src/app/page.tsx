@@ -1517,7 +1517,7 @@ const ClientPortal = () => {
     try {
       console.log('📱 Sending SMS to:', phoneNumber);
       // Add signature to all SMS messages
-      const messageWithSignature = `${message}\n\n- The Team at Own It Social\nportal.ownitsocial.com`;
+      const messageWithSignature = `${message}\n\n- The Team at Own It Social\nhttps://portal.ownitsocial.com`;
       const response = await fetch('/api/send-sms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -4256,27 +4256,27 @@ const ClientPortal = () => {
     const smsTemplates = {
       'video-editing': {
         name: 'Video Being Edited',
-        message: '🎬 Great news! We\'re currently editing your video and it\'s looking fantastic! We\'ll have it ready for you soon. Check your portal for updates!\n\n- The Team at Own It Social\nportal.ownitsocial.com'
+        message: '🎬 Great news! We\'re currently editing your video and it\'s looking fantastic! We\'ll have it ready for you soon. Check your portal for updates!\n\n- The Team at Own It Social\nhttps://portal.ownitsocial.com'
       },
       'video-ready': {
         name: 'Video Ready',
-        message: '🎥 Your video is ready! Check your portal to view and download it. We can\'t wait to see you share it!\n\n- The Team at Own It Social\nportal.ownitsocial.com'
+        message: '🎥 Your video is ready! Check your portal to view and download it. We can\'t wait to see you share it!\n\n- The Team at Own It Social\nhttps://portal.ownitsocial.com'
       },
       'content-posted': {
         name: 'Content Posted to Calendar',
-        message: '📅 New content has been added to your calendar! Log in to your portal to review your upcoming posts and schedule.\n\n- The Team at Own It Social\nportal.ownitsocial.com'
+        message: '📅 New content has been added to your calendar! Log in to your portal to review your upcoming posts and schedule.\n\n- The Team at Own It Social\nhttps://portal.ownitsocial.com'
       },
       'content-pending': {
         name: 'Content Pending Review',
-        message: '📝 You have new content waiting for your review in the portal. Please take a moment to approve or provide feedback!\n\n- The Team at Own It Social\nportal.ownitsocial.com'
+        message: '📝 You have new content waiting for your review in the portal. Please take a moment to approve or provide feedback!\n\n- The Team at Own It Social\nhttps://portal.ownitsocial.com'
       },
       'content-approved': {
         name: 'Content Approved - Thank You',
-        message: '✅ Thank you for approving your content! We\'re working on getting everything scheduled and published for you.\n\n- The Team at Own It Social\nportal.ownitsocial.com'
+        message: '✅ Thank you for approving your content! We\'re working on getting everything scheduled and published for you.\n\n- The Team at Own It Social\nhttps://portal.ownitsocial.com'
       },
       'general-reminder': {
         name: 'General Portal Reminder',
-        message: '👋 Just a friendly reminder to check your Own It Social portal for updates on your marketing content and videos!\n\n- The Team at Own It Social\nportal.ownitsocial.com'
+        message: '👋 Just a friendly reminder to check your Own It Social portal for updates on your marketing content and videos!\n\n- The Team at Own It Social\nhttps://portal.ownitsocial.com'
       },
       'custom': {
         name: 'Custom Message',
@@ -4763,7 +4763,7 @@ const ClientPortal = () => {
           if (userEvents.length === 0) continue;
 
           const eventList = userEvents.map(e => `- ${e.title} (${e.type})`).join('\n');
-          const message = `Hi ${user.firstName}! You have ${userEvents.length} content piece${userEvents.length > 1 ? 's' : ''} going out tomorrow:\n\n${eventList}\n\nCheck your portal to review them!`;
+          const message = `Hi ${user.firstName}! You have ${userEvents.length} content piece${userEvents.length > 1 ? 's' : ''} going out tomorrow:\n\n${eventList}\n\nReview them in your portal (link below)!`;
 
           const result = await sendSMSToClient(user, message);
           if (result.sent > 0) sent++;

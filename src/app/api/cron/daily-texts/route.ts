@@ -26,7 +26,7 @@ export const dynamic = 'force-dynamic';
 
 const TZ = 'America/New_York';
 const SEND_HOUR = 17;
-const SIGNATURE = '\n\n- The Team at Own It Social\nportal.ownitsocial.com';
+const SIGNATURE = '\n\n- The Team at Own It Social\nhttps://portal.ownitsocial.com';
 
 function nyNow() {
   const parts = Object.fromEntries(
@@ -110,7 +110,7 @@ export async function GET(request: NextRequest) {
   let failed = 0;
   for (const { user, events } of plan) {
     const list = events.map((e) => `- ${e.title} (${e.type})`).join('\n');
-    const message = `Hi ${user.firstName}! You have ${events.length} content piece${events.length > 1 ? 's' : ''} going out tomorrow:\n\n${list}\n\nCheck your portal to review them!${SIGNATURE}`;
+    const message = `Hi ${user.firstName}! You have ${events.length} content piece${events.length > 1 ? 's' : ''} going out tomorrow:\n\n${list}\n\nReview them in your portal (link below)!${SIGNATURE}`;
     let ok = false;
     for (const r of getClientSmsRecipients(user)) {
       try {

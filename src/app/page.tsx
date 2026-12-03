@@ -1426,6 +1426,18 @@ const ClientPortal = () => {
     saveSession(newUser, 'dashboard');
     await saveUsers([...users, newUser]);
     await ensureDefaultClientTasks(newUser);
+    triggerClientEmails(newUser.id);
+  };
+
+  // Ask the server to send any automatic emails this client is now due
+  // (welcome, onboarding done, social logins saved). Fire-and-forget: the
+  // daily cron retries anything that fails here. See src/lib/clientEmails.ts.
+  const triggerClientEmails = (clientId) => {
+    fetch('/api/client-emails', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientId })
+    }).catch(err => console.error('Client email trigger failed:', err));
   };
 
   // Called when the client submits the in-portal onboarding form (opened from
@@ -1441,6 +1453,7 @@ const ClientPortal = () => {
     setCurrentUser(updatedUser);
     saveSession(updatedUser, 'dashboard');
     await saveUsers(users.map(u => u.id === currentUser.id ? updatedUser : u));
+    triggerClientEmails(updatedUser.id);
 
     // Mark the onboarding form task as done
     const formTask = clientTasks.find(t => t.clientId === currentUser.id && t.link?.type === 'onboarding-form');
@@ -3596,6 +3609,7 @@ const ClientPortal = () => {
                 const updated = { ...currentUser, socialLogins };
                 setCurrentUser(updated);
                 await saveUsers(users.map(u => u.id === currentUser.id ? updated : u));
+                triggerClientEmails(updated.id);
               }} className="bg-blue-600 text-white px-6 py-3 rounded hover:bg-blue-700 mb-8">Save Social Logins</button>
 
               <h4 className="font-semibold mb-4">Profile & Branding</h4>

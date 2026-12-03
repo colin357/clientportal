@@ -471,3 +471,40 @@ Current state and known gaps to be aware of:
 | `bulk-add-content-ideas` skips with "Client not found" | The `clientEmail`/`companyName` doesn't match a `users` document (matching is case-insensitive but must be exact otherwise). Use `clientId` for certainty. |
 | Generation returns fallback idea with raw text in `content` | The model emitted malformed JSON; retry, or reduce prompt complexity. |
 | Works locally, 500 in production | Env vars not set for the Production environment in Vercel, or not redeployed after adding them. |
+
+---
+
+## Automatic Client Emails (Outlook)
+
+Five emails go out automatically to each new client, from your Outlook / Microsoft 365 mailbox:
+
+| Email | When |
+|---|---|
+| Welcome | Right when they create their portal account |
+| Onboarding form received | When they submit the onboarding form |
+| Social logins saved | The first time they save social media logins |
+| First-week check-in | 6 days after signup (sent ~10–11 AM Eastern) |
+| One-month check-in | 30 days after signup (sent ~10–11 AM Eastern) |
+
+Each client gets each email once. Only clients who sign up on or after **2026-12-03** get them (set `CLIENT_EMAILS_START_DATE` to change that). Edit the wording in `src/lib/clientEmails.ts` (the `TEMPLATES` section).
+
+### One-time setup: connect Outlook
+
+1. Go to **portal.azure.com → Microsoft Entra ID → App registrations → New registration**. Name it "Client Portal Emails" and leave the defaults.
+2. In the new app, open **API permissions → Add a permission → Microsoft Graph → Application permissions → Mail.Send**, then click **Grant admin consent**.
+3. Open **Certificates & secrets → New client secret** and copy the secret **Value**.
+4. From the app's **Overview** page, copy the **Application (client) ID** and **Directory (tenant) ID**.
+5. In **Vercel → Project → Settings → Environment Variables**, add:
+   - `MS_TENANT_ID`: Directory (tenant) ID
+   - `MS_CLIENT_ID`: Application (client) ID
+   - `MS_CLIENT_SECRET`: the secret value
+   - `MS_SENDER_EMAIL`: the mailbox the emails come from (e.g. `hello@ownitsocial.com`)
+   - `CRON_SECRET`: already set for the daily texts
+6. Redeploy.
+
+Optional: Mail.Send lets the app send as any mailbox in your organization. To limit it to the one sender mailbox, set up an Exchange **application access policy** (`New-ApplicationAccessPolicy`).
+
+### Checking it
+
+- Sent emails appear in the sender mailbox's **Sent Items**, and each is recorded in the Firestore `clientEmailLog` collection. To resend an email to a client, delete its `clientEmailLog` doc.
+- `GET /api/cron/client-emails?dryRun=1` with header `Authorization: Bearer <CRON_SECRET>` lists who would get which email, without sending anything.

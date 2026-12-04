@@ -2845,15 +2845,13 @@ const ClientPortal = () => {
           {activePage === 'social' && (() => {
             const TYPE_LABEL = { social: 'Social', email: 'Email', blog: 'Blog', 'landing-page': 'Landing page', 'content-idea': 'Idea' };
             const TYPE_CLASS = { social: 'bg-blue-100 text-blue-800', email: 'bg-green-100 text-green-800', blog: 'bg-purple-100 text-purple-800' };
+            // Once a piece is on the calendar it lives there, so it drops out of Content Ideas.
+            const scheduledIds = new Set(calendarEvents.map(e => e.contentId).filter(Boolean));
             const ideas = clientContent
-              .filter(c => c.status !== 'rejected')
+              .filter(c => c.status !== 'rejected' && !scheduledIds.has(c.id))
               .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
             const types = Array.from(new Set(ideas.map(c => c.type || 'other')));
             const shown = ideaTypeFilter === 'all' ? ideas : ideas.filter(c => (c.type || 'other') === ideaTypeFilter);
-            const scheduledOn = (id) => calendarEvents
-              .filter(e => e.contentId === id && e.clientId === effectiveClientId)
-              .map(e => e.date)
-              .sort();
             return (
               <div>
                 <div className="mb-6">
@@ -2878,12 +2876,11 @@ const ClientPortal = () => {
                 {shown.length === 0 ? (
                   <div className="bg-white rounded-lg shadow p-10 text-center">
                     <FileText className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                    <p className="text-gray-600">No content ideas yet</p>
+                    <p className="text-gray-600">No unscheduled content ideas right now</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
                     {shown.map(item => {
-                      const dates = scheduledOn(item.id);
                       const open = expanded === item.id;
                       return (
                         <div key={item.id} className="bg-white rounded-lg shadow-sm border border-zinc-200 p-5">
@@ -2893,12 +2890,6 @@ const ClientPortal = () => {
                               <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium flex-shrink-0 ${TYPE_CLASS[item.type] || 'bg-gray-100 text-gray-700'}`}>{TYPE_LABEL[item.type] || item.type || 'Other'}</span>
                             </div>
                             {item.description && <p className="text-sm text-gray-500 mt-1">{item.description}</p>}
-                            {dates.length > 0 && (
-                              <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
-                                <Calendar className="w-3.5 h-3.5" />
-                                Scheduled {dates.map(d => new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })).join(', ')}
-                              </p>
-                            )}
                           </button>
                           {open && (
                             <div className="mt-3 pt-3 border-t border-zinc-100">
